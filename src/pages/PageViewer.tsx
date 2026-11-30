@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LogOut, ShieldAlert } from 'lucide-react';
-import { Canvas } from '@/sky-view-builder/ui/Canvas';
-import { registerLocalPlugins } from '@/client/registerPlugins';
+import { PageCanvas } from '@/renderer/PageCanvas';
+import { ProjectThemeScope } from '@/sky-view-builder/styles/ProjectThemeScope';
+import { isDefaultTheme } from '@/sky-view-builder/styles/projectTheme';
+import { pruneForbidden } from '@/renderer/pruneForbidden';
+import { ensurePluginsLoaded } from '@/client/registerPlugins';
 import type { ComponentInstance } from '@/sky-view-builder/core/plugin';
 import { parsePageDocument, seedDocumentTemplates, type PageDocument } from '@/sky-view-builder/core/pageDocument';
 import { StateHubProvider } from '@/store/StateHubContext';
@@ -13,11 +16,6 @@ import { describeAuth, refreshAuthContext } from '@/lib/permissions';
 import { LoginScreen } from '@/pages/LoginScreen';
 import { Button } from '@/components/ui/button';
 
-// Registers every plugin in src/local-plugins (same discovery the builder uses).
-registerLocalPlugins();
-
-const noop = () => {};
-
 type Load =
   | { state: 'loading' }
   | { state: 'login'; hadToken: boolean }
@@ -26,7 +24,7 @@ type Load =
   | { state: 'ready'; page: PublishedPage; doc: PageDocument };
 
 /**
- * Renders one published page exactly like the builder's "Live Preview".
+ * Fetches one published page (JSON) and renders it.
  * Who may see it is decided by the backend (page access setting):
  *   401 -> show the sign-in screen, 403 -> "no access" screen.
  */
@@ -37,8 +35,9 @@ export function PageViewer({ slug }: { slug: string }) {
   useEffect(() => {
     let cancelled = false;
     setLoad({ state: 'loading' });
-    fetchPublishedPage(slug)
-      .then(async (page) => {
+    // Plugins (the widgets) load from the plugin pack, in parallel with the page JSON.
+    Promise.all([fetchPublishedPage(slug), ensurePluginsLoaded()])
+      .then(async ([page]) => {
         // Pick up role/permission changes made in the RBAC screens since login.
         await refreshAuthContext(getToken(), slug);
         if (cancelled) return;
@@ -136,7 +135,8 @@ export function PageViewer({ slug }: { slug: string }) {
 function PublishedView({ doc, title }: { doc: PageDocument; title: string }) {
   // Plugins may write back into their own configs at runtime (updateConfigs);
   // keep that in local state, exactly like the builder's preview does.
-  const [instances, setInstances] = useState<ComponentInstance[]>(doc.instances);
+  // Widgets bound to a table this user may not view are removed up front.
+  const [instances, setInstances] = useState<ComponentInstance[]>(() => pruneForbidden(doc.instances));
   const layouts = useMemo(() => doc.layouts, [doc]);
 
   useEffect(() => {
@@ -147,16 +147,16 @@ function PublishedView({ doc, title }: { doc: PageDocument; title: string }) {
     <DataProvider>
       <StateHubProvider hub={stateHub}>
         <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
-          <Canvas
-            instances={instances}
-            layouts={layouts}
-            isPreview
-            selectedId={null}
-            onSelect={noop}
-            onDelete={noop}
-            onChange={setInstances}
-            onLayoutChange={noop}
-          />
+          {/* The theme chosen in the builder (fonts, colors, shape) travels inside the page JSON. */}
+          <ProjectThemeScope theme={doc.projectTheme}>
+            <PageCanvas instances={instances} layouts={layouts} onChange={setInstances} />
+          </ProjectThemeScope>
+          {/* ?debug=theme shows what theme the published page carries (for troubleshooting). */}
+          {new URLSearchParams(window.location.search).get('debug') === 'theme' && (
+            <pre className="fixed bottom-14 left-3 z-50 max-h-72 max-w-sm overflow-auto rounded-md border border-border bg-card p-2 text-[10px] text-foreground shadow-md">
+              {`theme applied: ${!isDefaultTheme(doc.projectTheme)}\n${JSON.stringify(doc.projectTheme ?? null, null, 2)}`}
+            </pre>
+          )}
         </div>
       </StateHubProvider>
     </DataProvider>

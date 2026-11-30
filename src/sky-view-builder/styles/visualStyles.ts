@@ -37,6 +37,8 @@ export type VisualStyleConfig = {
   };
   typography: {
     fontFamily: string;
+    /** Optional separate family for headings (set by the project theme). */
+    headingFontFamily?: string;
     scale: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
     weight: {
       normal: number;

@@ -116,6 +116,11 @@
   }
 
   /* System UI Typography End */
+
+  /* Project theme: headings inside a themed region use the theme's heading font. */
+  [data-project-theme] :where(h1, h2, h3, h4, h5, h6, .typo-h1, .typo-h2, .typo-h3) {
+    font-family: var(--font-heading, inherit);
+  }
 }
 
 @layer base {

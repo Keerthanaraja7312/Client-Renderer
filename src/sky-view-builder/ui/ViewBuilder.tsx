@@ -5,9 +5,15 @@ import { JSONPreview } from './JSONPreview';
 import { Canvas } from "./Canvas"
 import { SettingsPanel } from "./SettingsPanel"
 import { StateHubProvider } from "../../store/StateHubContext"
-import { X, FileText, Menu, PanelRightOpen, PanelRightClose, BookmarkPlus, Check, Undo2, Redo2, Rocket } from "lucide-react"
+import { X, FileText, Menu, PanelRightClose, BookmarkPlus, Check, Undo2, Redo2, Rocket } from "lucide-react"
 import { SaveTemplateDialog } from "./SaveTemplateDialog"
+import { ProjectSelector } from "./ProjectSelector"
+import { ProjectThemeButton } from "./ProjectThemeDialog"
+import { ProjectThemeProvider } from "../styles/ProjectThemeScope"
+import { useCurrentProject } from "../core/projectStore"
+import { useProjectTheme } from "../core/projectThemeStore"
 import { PublishDialog } from "./PublishDialog"
+import { OpenSettingsContext } from "../core/settingsPanelContext"
 import { useMediaQuery } from "../hooks/use-media-query"
 import { useUndoRedo } from "../hooks/useUndoRedo"
 import { stateHub } from "../../store/StateHub"
@@ -198,6 +204,10 @@ export const ViewBuilder: React.FC<ViewBuilderProps> = ({
   console.log("ViewBuilder data sources: ---- ", availableFields);
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The selected project's theme. It is handed to the canvas, but only Pages
+  // (and what sits inside them) use it; the board itself keeps the app's look.
+  const { projectId: themeProjectId } = useCurrentProject()
+  const projectTheme = useProjectTheme(themeProjectId)
   const [isPreview, setIsPreview] = useState(false)
   const [jsonOpen, setJsonOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
@@ -220,7 +230,14 @@ export const ViewBuilder: React.FC<ViewBuilderProps> = ({
   const [drawerDragging, setDrawerDragging] = useState(false)
   // The settings panel floats over the canvas; it can be collapsed to a small
   // tab without deselecting, so the canvas underneath is reachable again.
-  const [settingsCollapsed, setSettingsCollapsed] = useState(false)
+  // The panel is closed by default: clicking an item only selects it. It opens
+  // (for that item) from the icon shown on the right side of the selection.
+  const [settingsCollapsed, setSettingsCollapsed] = useState(true)
+  React.useEffect(() => { setSettingsCollapsed(true) }, [selectedId])
+  const openSettings = React.useCallback((id: string) => {
+    setSelectedId(id)
+    setSettingsCollapsed(false)
+  }, [])
 
   // ── Undo / redo ──────────────────────────────────────────────────────────
   // Snapshots the page tree + grid layouts. Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and
@@ -343,7 +360,7 @@ export const ViewBuilder: React.FC<ViewBuilderProps> = ({
     // Pages / Sidebar live at the root canvas — same path as dragging them in.
     if (ROOT_PLUGIN_IDS.includes(tpl.pluginId)) {
       addComponent(TEMPLATE_DRAG_PREFIX + templateId)
-      setSettingsCollapsed(false)
+      setSettingsCollapsed(true)
       return
     }
 
@@ -422,7 +439,7 @@ export const ViewBuilder: React.FC<ViewBuilderProps> = ({
       })
     )
     setSelectedId(selectId)
-    setSettingsCollapsed(false)
+    setSettingsCollapsed(true)
   }
 
   const deleteComponent = (id: string) => {
@@ -550,6 +567,7 @@ const selectedInstance = selectedId ? findInstanceRecursive(instances, selectedI
     'test_page_2'
 
   return (
+    <OpenSettingsContext.Provider value={openSettings}>
     <StateHubProvider hub={stateHub}>
       <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-foreground">
         <div className={`min-h-14 sm:h-16 border-b border-border bg-card/30 backdrop-blur-md flex items-center justify-between gap-2 px-3 sm:px-8 shrink-0 z-40 ${isPreview ? 'bg-background/80' : ''}`}>
@@ -603,6 +621,9 @@ const selectedInstance = selectedId ? findInstanceRecursive(instances, selectedI
                 </button>
               </div>
             )}
+            {!isPreview && <ProjectSelector />}
+            {/* Also in Live Preview: tweak the theme while looking at the real page */}
+            <ProjectThemeButton />
             {!isPreview && (
               <button
                 onClick={() => setSaveOpen(true)}
@@ -670,10 +691,16 @@ const selectedInstance = selectedId ? findInstanceRecursive(instances, selectedI
           )}
 
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+            <ProjectThemeProvider theme={projectTheme}>
             <Canvas
               instances={instances}
               selectedId={isPreview ? null : selectedId}
-              onSelect={isPreview ? () => {} : (id) => { setSelectedId(id); setSettingsCollapsed(false) }}
+              onSelect={isPreview ? () => {} : (id) => {
+                // Selecting only highlights; it never opens the panel. Moving the
+                // selection to another item closes the previous item's panel.
+                if (id !== selectedId) setSettingsCollapsed(true)
+                setSelectedId(id)
+              }}
               onDelete={deleteComponent}
               onChange={applyInstanceUpdate}
               layouts={layouts}
@@ -681,6 +708,7 @@ const selectedInstance = selectedId ? findInstanceRecursive(instances, selectedI
               isPreview={isPreview}
               onDropPlugin={addComponent}
             />
+            </ProjectThemeProvider>
 
             {/* Configuration panel. Floats over the canvas (so opening it never
                 changes the grid's width/breakpoint and never reflows the design),
@@ -728,17 +756,6 @@ const selectedInstance = selectedId ? findInstanceRecursive(instances, selectedI
               </div>
             )}
 
-            {!isPreview && selectedInstance && settingsCollapsed && (
-              <button
-                type="button"
-                onClick={() => setSettingsCollapsed(false)}
-                className="absolute right-3 top-3 z-50 inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card/95 px-4 text-[10px] font-bold uppercase tracking-widest text-foreground shadow-xl backdrop-blur-md hover:bg-secondary/60"
-                aria-label="Open configuration panel"
-              >
-                <PanelRightOpen className="h-4 w-4 text-primary" />
-                Configuration
-              </button>
-            )}
             <SaveTemplateDialog
               instance={selectedInstance}
               open={saveOpen}
@@ -780,5 +797,6 @@ const selectedInstance = selectedId ? findInstanceRecursive(instances, selectedI
         </div>
       </div>
     </StateHubProvider>
+    </OpenSettingsContext.Provider>
   )
 }

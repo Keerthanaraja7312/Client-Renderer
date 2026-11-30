@@ -1,6 +1,4 @@
 import type { ViewBuilderPlugin } from "./plugin";
-// @ts-ignore - internal federation API
-import { __federation_method_setRemote, __federation_method_getRemote } from '__federation__';
 
 /**
  * The PluginRegistry handles the registration and retrieval of view-builder plugins.
@@ -68,43 +66,8 @@ export class PluginRegistry {
         this.plugins.clear();
     }
 
-    /**
-     * Dynamically loads and registers a remote plugin using Vite Module Federation.
-     * @param remoteName The name of the remote application.
-     * @param url The URL to the remoteEntry.js file.
-     * @param moduleName The exposed module name (e.g. './Plugin').
-     */
-    public async loadRemotePlugin(remoteName: string, url: string, moduleName: string): Promise<void> {
-        try {
-            __federation_method_setRemote(remoteName, {
-                url: () => Promise.resolve(url),
-                format: 'esm',
-                from: 'vite'
-            });
-
-            const remoteModule = await __federation_method_getRemote(remoteName, moduleName);
-            console.log(`[PluginRegistry] Raw remote module for ${moduleName}:`, remoteModule);
-            
-            // Sometimes getRemote returns a factory function, we may need to call it
-            let actualModule = remoteModule;
-            if (typeof remoteModule === 'function') {
-                actualModule = await remoteModule();
-                console.log(`[PluginRegistry] Evaluated remote module function:`, actualModule);
-            }
-
-            // Check if actualModule has default or is the plugin itself
-            const pluginToRegister = actualModule?.default || actualModule;
-
-            if (pluginToRegister && pluginToRegister.id) {
-                this.register(pluginToRegister);
-                console.log(`[PluginRegistry] Successfully loaded remote plugin: ${remoteName}${moduleName.substring(1)}`);
-            } else {
-                console.error(`[PluginRegistry] Failed to extract plugin from module ${moduleName} in ${remoteName}. Module content:`, actualModule);
-            }
-        } catch (error) {
-            console.error(`[PluginRegistry] Error loading remote plugin ${remoteName}:`, error);
-        }
-    }
+    /** Not supported in the client (plugins arrive as a plugin pack). */
+    public async loadRemotePlugin(): Promise<void> {}
 }
 
 /**

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useMemo, ReactNode } from 'react';
 import { defaultVisualStyle, colorUtils } from './visualStyles';
 import type { VisualStyleConfig } from './visualStyles';
 import { generateTypographyStyles } from './styleGenerator';
+import { ProjectStyleContext } from './projectStyleContext';
 
 /**
  * CONFIRMED via DevTools (Computed tab, "Show all" checked, on an actual
@@ -24,6 +25,32 @@ import { generateTypographyStyles } from './styleGenerator';
  */
 function toCssColor(hex: string): string {
   return hex;
+}
+
+/** Drops undefined / null / '' so "not set" never overrides a lower layer. */
+function defined<T extends object>(obj: T | undefined | null): Partial<T> {
+  if (!obj) return {};
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+  ) as Partial<T>;
+}
+
+function mergeStyle(base: VisualStyleConfig, over?: Partial<VisualStyleConfig> | null): VisualStyleConfig {
+  if (!over) return base;
+  return {
+    ...base,
+    ...over,
+    layout: { ...base.layout, ...defined(over.layout) },
+    colors: {
+      ...base.colors,
+      ...defined(over.colors),
+      text: { ...base.colors.text, ...defined(over.colors?.text) },
+      accent: { ...base.colors.accent, ...defined(over.colors?.accent) },
+    },
+    typography: { ...base.typography, ...defined(over.typography) },
+    shadows: { ...base.shadows, ...defined(over.shadows) },
+    animations: { ...base.animations, ...(over.animations || {}) },
+  } as VisualStyleConfig;
 }
 
 interface VisualStyleContextValue {
@@ -47,23 +74,12 @@ export const VisualStyleProvider: React.FC<VisualStyleProviderProps> = ({
   children,
   styleConfig,
 }) => {
-  const style = useMemo(() => {
-    const merged = {
-      ...defaultVisualStyle,
-      ...styleConfig,
-      layout: { ...defaultVisualStyle.layout, ...(styleConfig?.layout || {}) },
-      colors: {
-        ...defaultVisualStyle.colors,
-        ...(styleConfig?.colors || {}),
-        text: { ...defaultVisualStyle.colors.text, ...(styleConfig?.colors?.text || {}) },
-        accent: { ...defaultVisualStyle.colors.accent, ...(styleConfig?.colors?.accent || {}) },
-      },
-      typography: { ...defaultVisualStyle.typography, ...(styleConfig?.typography || {}) },
-      shadows: { ...defaultVisualStyle.shadows, ...(styleConfig?.shadows || {}) },
-      animations: { ...defaultVisualStyle.animations, ...(styleConfig?.animations || {}) },
-    };
-    return merged as VisualStyleConfig;
-  }, [styleConfig]);
+  // Layers, lowest to highest: app default -> project theme -> this instance.
+  const projectStyle = useContext(ProjectStyleContext);
+  const style = useMemo(
+    () => mergeStyle(mergeStyle(defaultVisualStyle, projectStyle), styleConfig),
+    [styleConfig, projectStyle],
+  );
 
   const className = useMemo(() => {
     const classes: string[] = [];

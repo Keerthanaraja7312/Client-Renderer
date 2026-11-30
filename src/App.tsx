@@ -1,4 +1,4 @@
-// Client renderer shell.
+// Client app: loads a published page (JSON) from the backend and draws it.
 //   /p/<slug>  -> the published page with that slug
 //   /          -> VITE_DEFAULT_PAGE (if set), otherwise a short hint
 //
