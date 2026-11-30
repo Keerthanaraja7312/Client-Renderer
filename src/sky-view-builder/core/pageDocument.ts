@@ -10,6 +10,8 @@ import {
 import { TPL_PREFIX } from './navigation';
 import { setActiveProject } from '../../api/datastoreApi';
 import { getLayouts, type GridLayoutItem } from '../ui/gridLayout';
+import { getProjectTheme } from './projectThemeStore';
+import { isDefaultTheme, normalizeProjectTheme, type ProjectTheme } from '../styles/projectTheme';
 
 // ─── The "page document" ─────────────────────────────────────────────────────
 // Everything the client renderer needs to draw a page exactly as it looked in
@@ -36,6 +38,12 @@ export interface PageDocument {
   templates: Record<string, SavedTemplate>;
   /** Project this page was published under. */
   projectId?: string | null;
+  /**
+   * The project's theme (fonts, colors, shape) as it was when this version was
+   * built. Embedded so the client draws the page without calling the API, and
+   * so later theme edits only reach a page when it is published again.
+   */
+  projectTheme?: ProjectTheme | null;
   /** Every Page / Block on the page as { projectId, pageId, blockId } rows. */
   refs?: SavedRef[];
   /** Informational: when the document was produced. */
@@ -125,6 +133,10 @@ export function buildPageDocument(
       layouts: clone(getLayouts(layouts)),
       templates,
       projectId,
+      projectTheme: (() => {
+        const t = getProjectTheme(projectId);
+        return t && !isDefaultTheme(t) ? clone(t) : null;
+      })(),
       refs: docInstances.flatMap((i) => collectRefs(i, projectId)),
       builtAt: new Date().toISOString(),
     },
@@ -153,6 +165,8 @@ export function parsePageDocument(raw: unknown): PageDocument {
     instances: doc.instances as ComponentInstance[],
     layouts: getLayouts(doc.layouts),
     templates: (doc.templates && typeof doc.templates === 'object' ? doc.templates : {}) as Record<string, SavedTemplate>,
+    // Re-validated: the theme is user data and goes straight into style attributes.
+    projectTheme: normalizeProjectTheme(doc.projectTheme),
   };
 }
 

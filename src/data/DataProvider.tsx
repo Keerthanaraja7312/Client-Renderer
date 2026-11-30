@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import appData from './appData.json';
 import { fetchDomainRows } from '@/api/datastoreApi';
-import { applyQueryFilters } from '../local-plugins/applyQueryFilters';
+import { applyQueryFilters } from './applyQueryFilters';
 import { executeSavedQuery } from '@/api/queryBuilderApi';
 import { useHubValue } from '../sky-view-builder/store/useHubValue';
 import type { StatePath } from '@/store/types';

@@ -1,56 +1,15 @@
 import { getToken } from './authApi';
 
-// Talks to the backend /pages routes (app/routers/pages_routes.py).
-//
-//   Builder : savePageDraft -> publishPage            (needs a login token)
-//   Client  : fetchPublishedPage                      (public, no token needed)
-//
-// Same conventions as templatesApi.ts / gridLayoutApi.ts: absolute API_BASE,
-// Bearer token when logged in, { status, data } envelope.
+// The client only READS pages: GET /pages/{slug}/published.
+// (Saving drafts and publishing are done by the builder app.)
 const API_BASE = import.meta.env.VITE_DATASTORE_API_URL ?? 'http://127.0.0.1:8000';
-
-/** Who may view the published page (enforced by the backend). */
-export type PageVisibility = 'public' | 'authenticated' | 'restricted';
-export interface PageAccess {
-  visibility: PageVisibility;
-  allowed_emails: string[];
-  allowed_roles: string[];
-}
-
-export interface PageSummary {
-  id: number;
-  slug: string;
-  title: string;
-  published_version: number | null;
-  latest_version: number | null;
-  has_draft: boolean;
-  /** Project the page was published under (null = none). */
-  project_id?: number | null;
-  updated_at: string;
-  visibility: PageVisibility;
-  allowed_emails: string[];
-  allowed_roles: string[];
-}
-
-export interface PageVersionRow {
-  id: number;
-  page_id: number;
-  version: number;
-  status: 'draft' | 'published' | 'archived';
-  label: string | null;
-  document: any;
-  slug?: string;
-  title?: string;
-  access?: PageAccess;
-  created_at: string;
-  published_at: string | null;
-}
 
 export interface PublishedPage {
   slug: string;
   title: string;
   version: number;
   published_at: string | null;
+  /** The page JSON the builder stored (see core/pageDocument.ts). */
   document: any;
 }
 
@@ -83,52 +42,6 @@ async function unwrap<T>(res: Response, fallback: string): Promise<T> {
   const json = await res.json();
   if (json.status && json.status !== 'success') throw new ApiError(json.message ?? fallback, res.status);
   return json.data;
-}
-
-export interface AccessOptions {
-  roles: { name: string; description?: string | null }[];
-  users: { email: string; user_name?: string | null; roles: string[] }[];
-}
-
-/** GET /pages/access/options - roles and users from your database, for the access pickers. */
-export async function fetchAccessOptions(): Promise<AccessOptions> {
-  const res = await fetch(`${API_BASE}/pages/access/options`, { headers: authHeaders() });
-  return unwrap<AccessOptions>(res, 'Failed to load roles and users');
-}
-
-/** GET /pages/ - every page (builder's "Open page" list). */
-export async function listPages(): Promise<PageSummary[]> {
-  const res = await fetch(`${API_BASE}/pages/`, { headers: authHeaders() });
-  return unwrap<PageSummary[]>(res, 'Failed to list pages');
-}
-
-/** GET /pages/{slug}/draft - latest draft, else the published version. */
-export async function fetchPageForEditing(slug: string): Promise<PageVersionRow> {
-  const res = await fetch(`${API_BASE}/pages/${encodeURIComponent(slug)}/draft`, { headers: authHeaders() });
-  return unwrap<PageVersionRow>(res, 'Failed to load page');
-}
-
-/** PUT /pages/{slug}/draft - create the page if needed and save the draft. */
-export async function savePageDraft(
-  slug: string,
-  payload: { title: string; document: any; label?: string; access?: PageAccess; project_id?: number },
-): Promise<PageVersionRow> {
-  const res = await fetch(`${API_BASE}/pages/${encodeURIComponent(slug)}/draft`, {
-    method: 'PUT',
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
-  });
-  return unwrap<PageVersionRow>(res, 'Failed to save draft');
-}
-
-/** POST /pages/{slug}/publish - publish the latest draft (or a given version = rollback). */
-export async function publishPage(slug: string, version?: number): Promise<PageVersionRow> {
-  const res = await fetch(`${API_BASE}/pages/${encodeURIComponent(slug)}/publish`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(version ? { version } : {}),
-  });
-  return unwrap<PageVersionRow>(res, 'Failed to publish page');
 }
 
 /**

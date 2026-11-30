@@ -148,10 +148,13 @@ export const generateTypographyStyles = (style: VisualStyleConfig): {
     fontFamily: style.typography.fontFamily,
     color: style.colors.text.primary,
   };
+  const headingFont: CSSProperties = style.typography.headingFontFamily
+    ? { fontFamily: style.typography.headingFontFamily }
+    : {};
   return {
-    h1: { ...shared, fontSize: sizes.h1, fontWeight: style.typography.weight.bold },
-    h2: { ...shared, fontSize: sizes.h2, fontWeight: style.typography.weight.semibold },
-    h3: { ...shared, fontSize: sizes.h3, fontWeight: style.typography.weight.semibold },
+    h1: { ...shared, ...headingFont, fontSize: sizes.h1, fontWeight: style.typography.weight.bold },
+    h2: { ...shared, ...headingFont, fontSize: sizes.h2, fontWeight: style.typography.weight.semibold },
+    h3: { ...shared, ...headingFont, fontSize: sizes.h3, fontWeight: style.typography.weight.semibold },
     body: { ...shared, fontSize: sizes.body, fontWeight: style.typography.weight.normal },
     label: {
       ...shared,

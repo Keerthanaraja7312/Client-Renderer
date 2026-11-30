@@ -299,6 +299,9 @@ export interface DomainSchemaResult {
   schema:     BackendSchemaField[];
   db_backend: 'dynamodb' | 'postgresql';
   versioned?: boolean;
+  /** Project / module this domain model belongs to. */
+  project_id?: string | null;
+  module_id?: string | null;
 }
 
 

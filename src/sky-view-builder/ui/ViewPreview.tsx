@@ -1,6 +1,8 @@
 import React from 'react';
 import { Canvas } from './Canvas';
 import { type ComponentInstance } from '../index';
+import { ProjectThemeProvider } from '../styles/ProjectThemeScope';
+import type { ProjectTheme } from '../styles/projectTheme';
 
 interface ViewPreviewProps {
     /** The list of component instances to render */
@@ -9,6 +11,8 @@ interface ViewPreviewProps {
     layouts: any;
     /** Optional: className for the container */
     className?: string;
+    /** Project theme to render with (e.g. `document.projectTheme` of a published page). */
+    theme?: ProjectTheme | null;
 }
 
 /**
@@ -18,10 +22,12 @@ interface ViewPreviewProps {
 export const ViewPreview: React.FC<ViewPreviewProps> = ({
     instances,
     layouts,
-    className = ""
+    className = "",
+    theme = null,
 }) => {
     return (
-        <div className={`w-full h-full bg-background overflow-auto ${className}`}>
+        <div className={`w-full h-full bg-background overflow-x-hidden overflow-y-auto ${className}`}>
+            <ProjectThemeProvider theme={theme}>
             <Canvas
                 instances={instances}
                 layouts={layouts}
@@ -31,6 +37,7 @@ export const ViewPreview: React.FC<ViewPreviewProps> = ({
                 onLayoutChange={() => { }}
                 selectedId={null}
             />
+            </ProjectThemeProvider>
         </div>
     );
 };

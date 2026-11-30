@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useHub } from '../../store/StateHubContext';
-import type { StatePath } from './types';
+import type { StatePath } from '@/store/types';
 
 /**
  * Reactively reads a StateHub path — re-renders the calling component

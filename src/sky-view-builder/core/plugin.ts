@@ -28,6 +28,8 @@ export interface SettingFieldComponentProps {
     selectedInstance?: any;
     selectedPlugin?: any;
     sourceType?: string;
+    /** The data source in effect for this component (own, or inherited from a parent block). */
+    dataSourceId?: string | number | null;
     /** Every top-level instance on the canvas (e.g. so a field can list the Pages). */
     instances?: any[];
 }
