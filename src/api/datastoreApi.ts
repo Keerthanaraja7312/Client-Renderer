@@ -238,19 +238,38 @@ export async function fetchAllSchemas(): Promise<BackendSchemasListResponse> {
   return apiFetch('/datastore/schemas');
 }
 
+/**
+ * GET /datastore/schemas?project_id=… — only the tables of ONE project
+ * (the backend filters in SQL; tables with no project are NOT returned).
+ * Defaults to the project selected in the top bar; with no project selected it
+ * falls back to the unfiltered list. Use this everywhere except admin screens
+ * that really need every project's tables.
+ */
+export async function fetchProjectSchemas(
+  projectId?: string | number | null,
+  moduleId?: string | number | null,
+): Promise<BackendSchemasListResponse> {
+  const pid = projectId ?? _currentProject();
+  if (!pid) return fetchAllSchemas();
+  const qs = new URLSearchParams({ project_id: String(pid) });
+  if (moduleId != null && moduleId !== '') qs.set('module_id', String(moduleId));
+  return apiFetch(`/datastore/schemas?${qs.toString()}`);
+}
+
 // ─── Plain domain name → this project's table ────────────────────────────────
 // Tables are stored per project as "<Name>__<projectId>" (Output__31, User__31),
 // while link fields, junction tables and relations only carry the plain name
 // ("Output", "User31"). A plain name can therefore also hit another project's
 // unsuffixed table (e.g. project 30's "Output"). Every row / schema call below
 // maps the name to the table of the project currently selected in the top bar.
-let _schemaNamesCache: { at: number; list: Promise<{ table_name: string; project_id?: string | null }[]> } | null = null;
+let _schemaNamesCache: { at: number; project: string | null; list: Promise<{ table_name: string; project_id?: string | null }[]> } | null = null;
 function _schemaNames() {
-  if (!_schemaNamesCache || Date.now() - _schemaNamesCache.at > 30_000) {
-    const list = apiFetch('/datastore/schemas')
+  const project = _currentProject();
+  if (!_schemaNamesCache || _schemaNamesCache.project !== project || Date.now() - _schemaNamesCache.at > 30_000) {
+    const list = fetchProjectSchemas(project)
       .then(r => (Array.isArray(r?.schemas) ? r.schemas : []))
       .catch(() => { _schemaNamesCache = null; return []; });
-    _schemaNamesCache = { at: Date.now(), list };
+    _schemaNamesCache = { at: Date.now(), project, list };
   }
   return _schemaNamesCache.list;
 }
@@ -268,6 +287,7 @@ export function setActiveProject(id: string | number | null | undefined): void {
 export function getActiveProject(): string | null {
   return _activeProject;
 }
+export function getCurrentProject(): string | null { return _currentProject(); }
 function _currentProject(): string | null {
   if (_activeProject) return _activeProject;
   try {
@@ -301,7 +321,7 @@ export interface DomainSchemaResult {
   versioned?: boolean;
   /** Project / module this domain model belongs to. */
   project_id?: string | null;
-  module_id?: string | null;
+  module_id?:  string | null;
 }
 
 
@@ -350,6 +370,8 @@ export async function fetchDomainSchema(tableName: string): Promise<DomainSchema
     schema:     (res.schema ?? []) as BackendSchemaField[],
     db_backend: res.db_backend ?? 'dynamodb',
     versioned:  !!res.versioned,
+    project_id: res.project_id != null ? String(res.project_id) : null,
+    module_id:  res.module_id  != null ? String(res.module_id)  : null,
   };
 }
 

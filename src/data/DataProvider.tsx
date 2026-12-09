@@ -1,11 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import appData from './appData.json';
-import { fetchDomainRows } from '@/api/datastoreApi';
+import { fetchDomainRows, getCurrentProject } from '@/api/datastoreApi';
 import { applyQueryFilters } from './applyQueryFilters';
 import { executeSavedQuery } from '@/api/queryBuilderApi';
 import { useHubValue } from '../sky-view-builder/store/useHubValue';
 import type { StatePath } from '@/store/types';
+
+/** Cache key for a dataset. Includes the selected project, because a plain table name
+ *  ("Task") resolves to a different physical table in each project — without it, switching
+ *  project kept showing the previous project's rows. */
+function domainCacheKey(sourceType: string, dataSourceId: string | number): string {
+  return `${sourceType}:${getCurrentProject() ?? 'all'}:${String(dataSourceId)}`;
+}
 
 /**
  * The shape of the whole JSON store. Add new top-level keys to appData.json
@@ -136,7 +143,7 @@ export function DataProvider({
     dataSourceId: string,
     sourceType: string
   ) => {
-    const cacheKey = `${sourceType}:${dataSourceId}`;
+    const cacheKey = domainCacheKey(sourceType, dataSourceId);
     inFlight.current.add(cacheKey);
 
     setDomainCache((prev) => ({
@@ -209,7 +216,7 @@ export function DataProvider({
   const ensureDomainRows = useCallback(
     (dataSourceId: string, sourceType: string) => {
       if (!dataSourceId) return;
-      const cacheKey = `${sourceType}:${dataSourceId}`;
+      const cacheKey = domainCacheKey(sourceType, dataSourceId);
       if (inFlight.current.has(cacheKey)) return;
       if (domainCache[cacheKey] && !domainCache[cacheKey].error) return;
       fetchAndStore(dataSourceId, sourceType);
@@ -220,7 +227,7 @@ export function DataProvider({
   const refetchDomainRows = useCallback(
     (dataSourceId: string, sourceType: string) => {
       if (!dataSourceId) return;
-      const cacheKey = `${sourceType}:${dataSourceId}`;
+      const cacheKey = domainCacheKey(sourceType, dataSourceId);
       if (inFlight.current.has(cacheKey)) return;
       fetchAndStore(dataSourceId, sourceType);
     },
@@ -310,7 +317,7 @@ export function useDomainData(dataSourceId?: string | number | null,  sourceType
   const statePath: StatePath | undefined = isState && dataSourceId != null ? String(dataSourceId) as StatePath : undefined;
   const stateValue = useHubValue(statePath);
 
-  const key = !isState && dataSourceId != null ? `${sourceType}:${String(dataSourceId)}` : '';
+  const key = !isState && dataSourceId != null ? domainCacheKey(sourceType, dataSourceId) : '';
 
   useEffect(() => {
     if (isState || !key) return;
