@@ -45,6 +45,17 @@ function readCtx(): AuthContext | null {
   }
 }
 
+/** The signed-in user's RBAC roles (scoped to the page's project after refreshAuthContext). */
+export function getAuthRoles(): string[] {
+  return readCtx()?.roles ?? [];
+}
+
+/** True for PRODUCT_ADMIN / ORG_ADMIN. */
+export function isAdminUser(): boolean {
+  const ctx = readCtx();
+  return !!ctx && ADMIN_ROLES.includes(ctx.role);
+}
+
 /** For the ?debug=perms box: what the client currently believes about the user. */
 export function describeAuth(): string {
   let token = false;
