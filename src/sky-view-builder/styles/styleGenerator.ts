@@ -143,7 +143,12 @@ export const generateTypographyStyles = (style: VisualStyleConfig): {
   body: CSSProperties;
   label: CSSProperties;
 } => {
-  const sizes = FONT_SIZE_SCALE[style.typography.scale] ?? FONT_SIZE_SCALE.md;
+  const preset = FONT_SIZE_SCALE[style.typography.scale] ?? FONT_SIZE_SCALE.md;
+  // custom base size (px) from the project theme scales every role proportionally (14px = unchanged)
+  const ratio = style.typography.fontSize ? style.typography.fontSize / 14 : 1;
+  const sizes = ratio === 1 ? preset : (Object.fromEntries(
+    Object.entries(preset).map(([k, v]) => [k, `${(parseFloat(v) * ratio).toFixed(4)}rem`]),
+  ) as typeof preset);
   const shared: CSSProperties = {
     fontFamily: style.typography.fontFamily,
     color: style.colors.text.primary,
