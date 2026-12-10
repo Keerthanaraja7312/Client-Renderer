@@ -16,7 +16,7 @@ import React, { useContext, useEffect, useMemo } from 'react';
 import { VisualStyleProvider, useVisualStyle } from './VisualStyleProvider';
 import { ProjectStyleContext, ProjectThemeContext } from './projectStyleContext';
 import {
-  ensureFontLoaded, isDefaultTheme, projectThemeCssVars, projectThemeToStyle, type ProjectTheme,
+  ensureFontLoaded, isDefaultTheme, projectThemeCssVars, projectThemeDataAttrs, projectThemeToStyle, type ProjectTheme,
 } from './projectTheme';
 
 interface ProjectThemeScopeProps {
@@ -56,7 +56,7 @@ const ThemedRegion: React.FC<{ className?: string; style?: React.CSSProperties; 
   } as React.CSSProperties;
 
   return (
-    <div data-project-theme="" className={`${FILL} ${className}`} style={css}>
+    <div data-project-theme="" {...projectThemeDataAttrs(theme)} className={`${FILL} ${className}`} style={css}>
       {children}
     </div>
   );
@@ -109,13 +109,16 @@ export const ProjectThemeVars: React.FC<{ children: React.ReactNode }> = ({ chil
   if (!active) return <>{children}</>;
 
   const css = {
+    // Set the font itself too (not only the variables): everything inside the page - sidebar, top nav,
+    // tables, forms - inherits it, so the whole app follows the theme's body font.
+    fontFamily: body,
     '--font-sans': body,
     '--font-heading': heading,
     ...projectThemeCssVars(theme),
   } as React.CSSProperties;
 
   return (
-    <div data-project-theme="" className="contents" style={css}>
+    <div data-project-theme="" {...projectThemeDataAttrs(theme)} className="contents" style={css}>
       {children}
     </div>
   );

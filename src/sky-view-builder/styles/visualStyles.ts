@@ -40,6 +40,8 @@ export type VisualStyleConfig = {
     /** Optional separate family for headings (set by the project theme). */
     headingFontFamily?: string;
     scale: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+    /** Optional custom base text size in px (set by the project theme). 14 = the built-in default. */
+    fontSize?: number;
     weight: {
       normal: number;
       medium: number;

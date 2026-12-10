@@ -4,7 +4,8 @@ import React, { createContext, useContext, useMemo, ReactNode } from 'react';
 import { defaultVisualStyle, colorUtils } from './visualStyles';
 import type { VisualStyleConfig } from './visualStyles';
 import { generateTypographyStyles } from './styleGenerator';
-import { ProjectStyleContext } from './projectStyleContext';
+import { ProjectStyleContext, ProjectThemeContext } from './projectStyleContext';
+import { projectThemeOverrideStyle } from './projectTheme';
 
 /**
  * CONFIRMED via DevTools (Computed tab, "Show all" checked, on an actual
@@ -74,12 +75,15 @@ export const VisualStyleProvider: React.FC<VisualStyleProviderProps> = ({
   children,
   styleConfig,
 }) => {
-  // Layers, lowest to highest: app default -> project theme -> this instance.
+  // Layers, lowest to highest: app default -> project theme -> this instance -> project theme again (only when "apply to all pages" is on).
   const projectStyle = useContext(ProjectStyleContext);
-  const style = useMemo(
-    () => mergeStyle(mergeStyle(defaultVisualStyle, projectStyle), styleConfig),
-    [styleConfig, projectStyle],
-  );
+  // "Apply to all pages": the theme is applied once more on top, so it beats a page's own style.
+  const projectTheme = useContext(ProjectThemeContext);
+  const themeOverride = useMemo(() => projectThemeOverrideStyle(projectTheme), [projectTheme]);
+  const style = useMemo(() => {
+    const layered = mergeStyle(mergeStyle(defaultVisualStyle, projectStyle), styleConfig);
+    return themeOverride ? mergeStyle(layered, themeOverride) : layered;
+  }, [styleConfig, projectStyle, themeOverride]);
 
   const className = useMemo(() => {
     const classes: string[] = [];

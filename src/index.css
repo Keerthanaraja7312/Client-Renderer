@@ -503,3 +503,26 @@
     0px 0px 0px 0px hsl(0 0% 0% / 0), 0px 8px 10px -1px hsl(0 0% 0% / 0);
   --shadow-2xl: 0px 0px 0px 0px hsl(0 0% 0% / 0);
 }
+
+/* ── Project theme: custom text size ──────────────────────────────────────────
+   Tailwind's fixed-size utilities (text-[10px] …) ignore the --text-* tokens, so
+   inside a themed region they are multiplied by --fs-scale (set from the theme's
+   "Custom text size"; 1 when unset). Unlayered on purpose: it must beat utilities. */
+[data-project-theme] .text-\[7px\] { font-size: calc(7px * var(--fs-scale, 1)); }
+[data-project-theme] .text-\[8px\] { font-size: calc(8px * var(--fs-scale, 1)); }
+[data-project-theme] .text-\[9px\] { font-size: calc(9px * var(--fs-scale, 1)); }
+[data-project-theme] .text-\[10px\] { font-size: calc(10px * var(--fs-scale, 1)); }
+[data-project-theme] .text-\[11px\] { font-size: calc(11px * var(--fs-scale, 1)); }
+[data-project-theme] .text-\[13px\] { font-size: calc(13px * var(--fs-scale, 1)); }
+[data-project-theme] .text-\[0\.8rem\] { font-size: calc(0.8rem * var(--fs-scale, 1)); }
+
+/* ── Project theme: text size per area ────────────────────────────────────────
+   Each rule is switched on by a data-fs-* attribute that the themed region only
+   carries when that size is set in the theme, so unset areas are untouched. */
+[data-project-theme][data-fs-heading] :is(h1, h2, .typo-h1, .typo-h2) { font-size: var(--fs-heading); }
+[data-project-theme][data-fs-heading] :is(h3, .typo-h3) { font-size: calc(var(--fs-heading) * 0.85); }
+[data-project-theme][data-fs-heading] :is(h4, h5, h6) { font-size: calc(var(--fs-heading) * 0.75); }
+[data-project-theme][data-fs-sidebar-heading] [data-theme-text="sidebar-heading"] { font-size: var(--fs-sidebar-heading); }
+[data-project-theme][data-fs-sidebar-menu] :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"], [data-sidebar="group-label"]) { font-size: var(--fs-sidebar-menu); }
+[data-project-theme][data-fs-top-nav] [data-theme-text="top-nav"],
+[data-project-theme][data-fs-top-nav] [data-theme-text="top-nav"] * { font-size: var(--fs-top-nav); }
