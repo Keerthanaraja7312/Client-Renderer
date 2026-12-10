@@ -2,6 +2,7 @@ import { createContext, useEffect, useMemo, useState, type ReactNode } from 'rea
 import { useHub } from '@/store/StateHubContext';
 import type { ComponentInstance } from './plugin';
 import { useTemplates, getTemplate, cloneInstanceWithNewIds } from './templateStore';
+import { getUserRoles, getUserIsAdmin } from '@/api/authApi';
 
 // ─── Sidebar → Page navigation ───────────────────────────────────────────────
 // Each sidebar menu item / sub-item can be linked to a Page (by the Page
@@ -72,6 +73,32 @@ function materializeTemplatePage(link: string): ComponentInstance | null {
   return inst;
 }
 
+/** Roles allowed to see a menu item. Empty / missing = everyone. */
+export function canSeeMenu(roles: string[] | undefined, userRoles: string[], isAdmin: boolean): boolean {
+  if (isAdmin) return true;
+  if (!Array.isArray(roles) || roles.length === 0) return true;
+  const mine = new Set((userRoles ?? []).map((r) => (r ?? '').trim().toLowerCase()).filter(Boolean));
+  return roles.some((r) => mine.has((r ?? '').trim().toLowerCase()));   // any matching role is enough
+}
+
+/** Returns the menu groups with the items/sub-items this user's role may not see removed.
+ *  A top-level item the user cannot see is removed together with its sub-items. */
+export function filterGroupsByRole(groups: any[] | undefined, userRoles: string[], isAdmin: boolean): any[] {
+  if (!Array.isArray(groups)) return [];
+  return groups
+    .map((g) => ({
+      ...g,
+      items: (g.items ?? [])
+        .filter((it: any) => canSeeMenu(it.roles, userRoles, isAdmin))
+        .map((it: any) => ({
+          ...it,
+          children: it.children?.filter((c: any) => canSeeMenu(c.roles, userRoles, isAdmin)),
+        })),
+    }))
+    // drop groups that became empty only because of role filtering
+    .filter((g, i) => g.items.length > 0 || (groups[i].items ?? []).length === 0);
+}
+
 /** Finds the page linked to a menu item / sub-item id inside a sidebar's groups. */
 export function findLinkedPage(groups: any[] | undefined, itemId?: string): string | undefined {
   if (!itemId || !Array.isArray(groups)) return undefined;
@@ -134,7 +161,10 @@ export function collectSidebarNavs(instances: ComponentInstance[] = []): Sidebar
             hostId,
             hubKey: c.hubKey || 'activeNav',
             pageIds,
-            defaultPageId: findLinkedPage(c.groups, c.activeItem) ?? firstLinkedPage(c.groups) ?? null,
+            defaultPageId: (() => {
+              const mine = filterGroupsByRole(c.groups, getUserRoles(), getUserIsAdmin());
+              return findLinkedPage(mine, c.activeItem) ?? firstLinkedPage(mine) ?? null;
+            })(),
           });
         }
       }

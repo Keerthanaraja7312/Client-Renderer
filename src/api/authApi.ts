@@ -1,4 +1,4 @@
-import { clearAuthContext, saveAuthContext } from '@/lib/permissions';
+import { clearAuthContext, saveAuthContext, getAuthRoles, isAdminUser } from '@/lib/permissions';
 
 const TOKEN_KEY = 'svb_auth_token';
 
@@ -42,4 +42,12 @@ export async function apiLogin(email: string, password: string, pageSlug?: strin
   setToken(token);
   saveAuthContext(d);
   return { token, userName: d.user_name ?? d.mail_id, role: d.role ?? '' };
+}
+
+/** Used by the Sidebar plugin (in the plugin pack) to hide menus by role. */
+export function getUserRoles(): string[] {
+  return getAuthRoles();
+}
+export function getUserIsAdmin(): boolean {
+  return isAdminUser();
 }
