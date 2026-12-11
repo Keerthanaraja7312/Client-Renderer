@@ -73,6 +73,18 @@ export function PageViewer({ slug }: { slug: string }) {
     refetch();
   };
 
+  // The Top Nav ("Logout", top right) and Sidebar ("Sign out", bottom left) plugins call this.
+  useEffect(() => {
+    (window as any).__SKY_SIGN_OUT__ = signOut;
+    return () => {
+      delete (window as any).__SKY_SIGN_OUT__;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The floating button is only the fallback for pages that have neither a top bar nor a sidebar.
+  const hasShellNav = load.state === 'ready' && /"pluginId"\s*:\s*"(top-nav|sidebar)"/.test(JSON.stringify(load.doc.instances));
+
   if (load.state === 'loading') {
     return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading...</div>;
   }
@@ -118,7 +130,7 @@ export function PageViewer({ slug }: { slug: string }) {
           {describeAuth()}
         </pre>
       )}
-      {getToken() && (
+      {getToken() && !hasShellNav && (
         <button
           onClick={signOut}
           title="Sign out"
