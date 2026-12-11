@@ -75,16 +75,15 @@ export function PageViewer({ slug }: { slug: string }) {
 
   // The Top Nav ("Logout", top right) and Sidebar ("Sign out", bottom left) plugins call this.
   useEffect(() => {
-    if (getToken()) (window as any).__SKY_SIGN_OUT__ = signOut;
+    (window as any).__SKY_SIGN_OUT__ = signOut;
     return () => {
       delete (window as any).__SKY_SIGN_OUT__;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Pages with a Top Nav block get their "Logout" from that plugin (top right). Any other page gets
-  // this client-side "Logout" button in the top right corner instead.
-  const hasTopNav = load.state === 'ready' && /"pluginId"\s*:\s*"top-nav"/.test(JSON.stringify(load.doc.instances));
+  // The floating button is only the fallback for pages that have neither a top bar nor a sidebar.
+  const hasShellNav = load.state === 'ready' && /"pluginId"\s*:\s*"(top-nav|sidebar)"/.test(JSON.stringify(load.doc.instances));
 
   if (load.state === 'loading') {
     return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading...</div>;
@@ -131,14 +130,14 @@ export function PageViewer({ slug }: { slug: string }) {
           {describeAuth()}
         </pre>
       )}
-      {getToken() && !hasTopNav && (
+      {getToken() && !hasShellNav && (
         <button
           onClick={signOut}
-          title="Logout"
-          aria-label="Logout"
-          className="fixed right-3 top-2 z-50 flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
+          title="Sign out"
+          aria-label="Sign out"
+          className="fixed bottom-3 right-3 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-md hover:text-foreground"
         >
-          <LogOut className="h-4 w-4" /> Logout
+          <LogOut className="h-4 w-4" />
         </button>
       )}
     </>
