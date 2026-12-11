@@ -27,6 +27,14 @@ export const isTemplateLink = (id?: string | null): id is string => !!id && id.s
 export const navPageHubKey = (hubKey?: string) => `${hubKey || 'activeNav'}Page`;
 export const navPagePath = (hubKey?: string) => `global.shared.${navPageHubKey(hubKey)}`;
 
+/** Plugins that make a Page an "app shell" (pinned top bar + full-height sidebar) in preview. */
+export const TOP_NAV_PLUGIN_ID = 'top-nav';
+export function isAppShellPage(inst?: ComponentInstance | null): boolean {
+  if (!inst || inst.pluginId !== PAGE_PLUGIN_ID) return false;
+  const blocks: any[] = (inst.configs as any)?.blocks ?? [];
+  return blocks.some((b) => b?.pluginId === SIDEBAR_PLUGIN_ID || b?.pluginId === TOP_NAV_PLUGIN_ID);
+}
+
 export interface PageOption {
   id: string;
   label: string;
@@ -189,15 +197,18 @@ export interface NavEmbedValue {
 }
 export const NavEmbedContext = createContext<NavEmbedValue | null>(null);
 
+/** True while the Canvas gives a Page the whole window (app-shell mode). Pages embedded inside reset it to false. */
+export const AppShellContext = createContext<boolean>(false);
+
 /**
  * Returns the instances that should be rendered on the root canvas.
  * In design mode (enabled = false) that is simply every instance; in preview,
  * pages linked from a sidebar are filtered down to the active one.
  */
-export function useNavVisibleInstances(instances: ComponentInstance[], enabled: boolean) {
+export function useNavVisibleInstances(instances: ComponentInstance[], enabled: boolean, designEmbed = false) {
   const hub = useHub();
   useTemplates(); // loads saved pages from the backend + re-renders when they arrive
-  const navs = useMemo(() => (enabled ? collectSidebarNavs(instances) : []), [instances, enabled]);
+  const navs = useMemo(() => (enabled || designEmbed ? collectSidebarNavs(instances) : []), [instances, enabled, designEmbed]);
   const [, bump] = useState(0);
 
   const keysSig = navs.map((n) => n.hubKey).join('|');
@@ -207,7 +218,7 @@ export function useNavVisibleInstances(instances: ComponentInstance[], enabled: 
   }, [hub, keysSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const noEmbeds: Record<string, ComponentInstance> = {};
-  if (!enabled || !navs.length) {
+  if ((!enabled && !designEmbed) || !navs.length) {
     return { visible: instances, filtered: false, templateIds: new Set<string>(), embeds: noEmbeds };
   }
 
@@ -222,20 +233,25 @@ export function useNavVisibleInstances(instances: ComponentInstance[], enabled: 
     const pick = current && n.pageIds.includes(current) ? current : n.defaultPageId;
     if (!pick) continue;
 
-    if (n.hostId === n.sidebarId) { active.add(pick); continue; }   // sidebar on the root canvas: grid placement
+    if (n.hostId === n.sidebarId) { if (enabled) active.add(pick); continue; }   // sidebar on the root canvas: grid placement
 
     // Sidebar lives INSIDE a page: show the linked page to its right, inside that page.
     keep.add(n.hostId);
-    if (pick === n.hostId) { active.add(pick); continue; }          // it links to its own page: nothing to embed
+    if (pick === n.hostId) { if (enabled) active.add(pick); continue; }   // it links to its own page: nothing to embed
     const inst = isTemplateLink(pick)
       ? materializeTemplatePage(pick)
       : instances.find((i) => i.id === pick) ?? null;
     if (inst) {
       embeds[n.sidebarId] = inst;
       embedded.add(inst.id);
-    } else {
+    } else if (enabled) {
       active.add(pick);
     }
+  }
+  // Design mode: only the page linked from a sidebar that sits INSIDE a page is moved beside that
+  // sidebar (so it can be designed in place). Every other page stays on the canvas as before.
+  if (!enabled) {
+    return { visible: instances.filter((i) => !embedded.has(i.id)), filtered: false, templateIds: new Set<string>(), embeds };
   }
   const visible = instances.filter(
     (i) => (!linked.has(i.id) || active.has(i.id) || keep.has(i.id)) && !embedded.has(i.id)

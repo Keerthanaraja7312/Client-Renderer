@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { registry } from '@/sky-view-builder/core/registry';
 import type { ComponentInstance } from '@/sky-view-builder/core/plugin';
 import { ensureLayoutsForInstances } from '@/sky-view-builder/ui/gridLayout';
-import { useNavVisibleInstances, NavEmbedContext } from '@/sky-view-builder/core/navigation';
+import { useNavVisibleInstances, NavEmbedContext, AppShellContext, isAppShellPage } from '@/sky-view-builder/core/navigation';
 
 interface Props {
   instances: ComponentInstance[];
@@ -44,6 +44,8 @@ export const PageCanvas: React.FC<Props> = ({ instances, layouts, onChange }) =>
 
   // Sidebar navigation: pages linked from a sidebar show one at a time.
   const { visible, templateIds, embeds } = useNavVisibleInstances(instances, true);
+  // App-shell mode: a lone Page holding a top bar / sidebar fills the window and only its content area scrolls.
+  const shellInstance = visible.length === 1 && isAppShellPage(visible[0]) ? visible[0] : null;
 
   const baseLayouts = useMemo(() => {
     const base = ensureLayoutsForInstances(layouts, visible);
@@ -102,6 +104,18 @@ export const PageCanvas: React.FC<Props> = ({ instances, layouts, onChange }) =>
       return { inst, idx, it };
     })
     .sort((a, b) => a.it.y - b.it.y || a.it.x - b.it.x || a.idx - b.idx);
+
+  if (shellInstance) {
+    return (
+      <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <NavEmbedContext.Provider value={{ embeds, render: renderInstance }}>
+          <AppShellContext.Provider value={true}>
+            <div className="h-full w-full min-h-0">{renderInstance(shellInstance)}</div>
+          </AppShellContext.Provider>
+        </NavEmbedContext.Provider>
+      </main>
+    );
+  }
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
