@@ -75,15 +75,27 @@ export function PageViewer({ slug }: { slug: string }) {
 
   // The Top Nav ("Logout", top right) and Sidebar ("Sign out", bottom left) plugins call this.
   useEffect(() => {
-    (window as any).__SKY_SIGN_OUT__ = signOut;
+    (window as any).__SKY_SIGN_OUT__ = signOut; // plugins only render while a page is shown, i.e. while signed in
+    // A "Logout" item in a Top Nav signs out and returns to the login page. Handled here too, so it
+    // works whatever version of the plugin pack is loaded.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('nav[data-theme-text="top-nav"] a');
+      if (!a || (a.textContent ?? '').trim().toLowerCase() !== 'logout') return;
+      e.preventDefault();
+      e.stopPropagation();
+      signOut();
+    };
+    document.addEventListener('click', onClick, true);
     return () => {
+      document.removeEventListener('click', onClick, true);
       delete (window as any).__SKY_SIGN_OUT__;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The floating button is only the fallback for pages that have neither a top bar nor a sidebar.
-  const hasShellNav = load.state === 'ready' && /"pluginId"\s*:\s*"(top-nav|sidebar)"/.test(JSON.stringify(load.doc.instances));
+  // Pages with a Top Nav block get their "Logout" from that plugin (top right). Any other page gets
+  // this client-side "Logout" button in the top right corner instead.
+  const hasTopNav = load.state === 'ready' && /"pluginId"\s*:\s*"top-nav"/.test(JSON.stringify(load.doc.instances));
 
   if (load.state === 'loading') {
     return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading...</div>;
@@ -130,14 +142,14 @@ export function PageViewer({ slug }: { slug: string }) {
           {describeAuth()}
         </pre>
       )}
-      {getToken() && !hasShellNav && (
+      {getToken() && !hasTopNav && (
         <button
           onClick={signOut}
-          title="Sign out"
-          aria-label="Sign out"
-          className="fixed bottom-3 right-3 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-md hover:text-foreground"
+          title="Logout"
+          aria-label="Logout"
+          className="fixed right-3 top-2 z-50 flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4" /> Logout
         </button>
       )}
     </>
